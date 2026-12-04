@@ -1,6 +1,7 @@
 import db from '../config/db.js';
 import { toInt, toIntArray, toIntInRange } from '../middleware/sanitize.js';
 import { markSeriesAsBaseline } from '../services/notifications/index.js';
+import { reportPurchases, reportCancellation } from '../services/logtown/index.js';
 
 const MONTH_ORDER = {
   enero: '01', febrero: '02', marzo: '03', abril: '04',
@@ -199,11 +200,12 @@ export function markVolume(req, res) {
   const seriesId = toInt(req.body.seriesId, 'seriesId');
   const volumeNumber = toInt(req.body.volumeNumber, 'volumeNumber');
 
-  db.prepare(`
+  const { changes } = db.prepare(`
     INSERT OR IGNORE INTO user_volumes (series_id, volume_number)
     VALUES (?, ?)
   `).run(seriesId, volumeNumber);
 
+  if (changes === 1) reportPurchases(db, seriesId, [volumeNumber]);
   res.json({ message: 'Tomo marcado como comprado' });
 }
 
@@ -217,13 +219,11 @@ export function markVolumesBulk(req, res) {
     VALUES (?, ?)
   `);
 
-  const insertMany = db.transaction((volumes) => {
-    for (const num of volumes) {
-      insert.run(seriesId, num);
-    }
-  });
+  const insertMany = db.transaction((volumes) =>
+    volumes.filter((num) => insert.run(seriesId, num).changes === 1));
 
-  insertMany(volumeNumbers);
+  const inserted = insertMany(volumeNumbers);
+  reportPurchases(db, seriesId, inserted);
 
   res.json({ message: `${volumeNumbers.length} tomos marcados como comprados` });
 }
@@ -233,10 +233,11 @@ export function unmarkVolume(req, res) {
   const seriesId = toInt(req.params.seriesId, 'seriesId');
   const volumeNumber = toInt(req.params.volumeNumber, 'volumeNumber');
 
-  db.prepare(`
+  const { changes } = db.prepare(`
     DELETE FROM user_volumes
     WHERE series_id = ? AND volume_number = ?
   `).run(seriesId, volumeNumber);
+  if (changes === 1) reportCancellation(db, seriesId, volumeNumber);
 
   res.json({ message: 'Tomo desmarcado' });
 }

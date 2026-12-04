@@ -7,12 +7,13 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "test": "DB_PATH=:memory: DISCORD_WEBHOOK_URL= node --test test/*.test.js",
+    "test": "DB_PATH=:memory: DISCORD_WEBHOOK_URL= LOGTOWN_URL= LOGTOWN_TOKEN= node --test test/*.test.js",
     "test:watch": "DB_PATH=:memory: DISCORD_WEBHOOK_URL= node --test --watch test/*.test.js",
     "scrape": "node src/scripts/scrape.js",
     "notify:test": "node src/scripts/notify-test.js",
     "export": "node src/scripts/export-collection.js",
-    "export:summary": "node src/scripts/export-collection-summary.js"
+    "export:summary": "node src/scripts/export-collection-summary.js",
+    "logtown:backfill": "node src/scripts/logtown-backfill.js"
   },
   "dependencies": {
     "better-sqlite3": "^11.0.0",
