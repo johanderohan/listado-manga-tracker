@@ -2,6 +2,8 @@ import db from '../../config/db.js';
 import { findPendingEvents, markNotified, markSeriesBaseline } from './detector.js';
 import { buildEmbed } from './embeds.js';
 import { chunk, sendMessage, sleep, MAX_EMBEDS_PER_MESSAGE } from './discord.js';
+import { sendEvents } from '../logtown/client.js';
+import { releaseEvent, logtownConfigured } from '../logtown/noticeEvents.js';
 
 const DEFAULT_DELAY_MS = 1500;
 const DEFAULT_MAX_PER_RUN = 30;
@@ -17,9 +19,11 @@ export async function notifyNewReleases({
   sendImpl = sendMessage,
   sleepImpl = sleep,
   delayMs = Number(process.env.DISCORD_SEND_DELAY_MS) || DEFAULT_DELAY_MS,
-  maxPerRun = Number(process.env.DISCORD_MAX_EMBEDS_PER_RUN) || DEFAULT_MAX_PER_RUN
+  maxPerRun = Number(process.env.DISCORD_MAX_EMBEDS_PER_RUN) || DEFAULT_MAX_PER_RUN,
+  // Con LogTown configurado los avisos van allí y él los reenvía a Discord.
+  logtown = logtownConfigured() ? sendEvents : null
 } = {}) {
-  if (!webhookUrl) return { sent: 0, pending: 0, skipped: true };
+  if (!webhookUrl && !logtown) return { sent: 0, pending: 0, skipped: true };
   if (running) return { sent: 0, pending: 0, skipped: true };
 
   running = true;
@@ -28,6 +32,20 @@ export async function notifyNewReleases({
     if (all.length === 0) return { sent: 0, pending: 0 };
 
     const events = all.slice(0, maxPerRun);
+
+    if (logtown) {
+      try {
+        await logtown(events.map(releaseEvent));
+      } catch (err) {
+        // Lo no enviado se queda sin marcar y sale en la próxima ejecución.
+        console.error(`[NOTIF] Fallo al enviar a LogTown: ${err.message}`);
+        return { sent: 0, pending: all.length };
+      }
+      markNotified(database, events);
+      console.log(`[NOTIF] ${events.length} novedades enviadas a LogTown`);
+      return { sent: events.length, pending: all.length - events.length };
+    }
+
     const overflow = all.length - events.length;
     const batches = chunk(events, MAX_EMBEDS_PER_MESSAGE);
 

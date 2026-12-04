@@ -15,6 +15,8 @@ export function purchaseEvent({ seriesId, seriesName, volumeNumber, price, cover
   event.occurred_at = toIso(purchasedAt);
   event.dedup_key = `${seriesId}:${volumeNumber}:${purchasedAt}`;
   event.data = data;
+  // El registro de compras no avisa: solo las novedades llegan a Discord.
+  event.notify = false;
   return event;
 }
 
@@ -23,5 +25,6 @@ export function cancelEvent({ seriesId, seriesName, volumeNumber }) {
     type: 'compra.manga.anulada',
     title: `Anulada: ${seriesName} nº ${volumeNumber}`,
     data: { series: seriesName, series_id: seriesId, volume: volumeNumber },
+    notify: false,
   };
 }

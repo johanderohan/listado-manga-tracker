@@ -9,7 +9,7 @@ test('purchaseEvent', () => {
   { type: 'compra.manga', title: 'One Piece nº 108', url: 'https://www.listadomanga.es/coleccion.php?id=12',
     image_url: 'https://static.listadomanga.com/x.jpg', occurred_at: '2026-12-04T18:10:00.000Z',
     dedup_key: '12:108:2026-12-04 18:10:00',
-    data: { series: 'One Piece', series_id: 12, volume: 108, price: 8.5, currency: 'EUR' } });
+    data: { series: 'One Piece', series_id: 12, volume: 108, price: 8.5, currency: 'EUR' }, notify: false });
 });
 
 test('sin precio ni portada no aparecen price, currency ni image_url', () => {
@@ -23,5 +23,5 @@ test('sin precio ni portada no aparecen price, currency ni image_url', () => {
 
 test('cancelEvent', () => {
   assert.deepEqual(cancelEvent({ seriesId: 12, seriesName: 'One Piece', volumeNumber: 108 }),
-    { type: 'compra.manga.anulada', title: 'Anulada: One Piece nº 108', data: { series: 'One Piece', series_id: 12, volume: 108 } });
+    { type: 'compra.manga.anulada', title: 'Anulada: One Piece nº 108', data: { series: 'One Piece', series_id: 12, volume: 108 }, notify: false });
 });

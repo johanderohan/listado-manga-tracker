@@ -4,6 +4,8 @@ import { announcedWeek, monthsForWindow } from './week.js';
 import { fetchMonth } from './client.js';
 import { parseCalendar } from './parser.js';
 import { filtrarRelevantes, enVentana, buildDigestEmbed } from './digest.js';
+import { sendEvents } from '../logtown/client.js';
+import { digestEvent, logtownConfigured } from '../logtown/noticeEvents.js';
 
 const CLAVE = 'last_weekly_digest';
 
@@ -20,9 +22,10 @@ export async function sendWeeklyDigest({
   now = new Date(),
   webhookUrl = process.env.DISCORD_WEBHOOK_URL,
   fetchImpl = fetch,
-  sendImpl = sendMessage
+  sendImpl = sendMessage,
+  logtown = logtownConfigured() ? sendEvents : null
 } = {}) {
-  if (!webhookUrl) return { sent: false, count: 0, skipped: 'sin-webhook' };
+  if (!webhookUrl && !logtown) return { sent: false, count: 0, skipped: 'sin-webhook' };
 
   const window = announcedWeek(now);
   if (leerMarca(database) === window.startIso) {
@@ -55,9 +58,11 @@ export async function sendWeeklyDigest({
   const seleccion = enVentana(filtrarRelevantes(entries), window);
 
   try {
-    await sendImpl({ embeds: [buildDigestEmbed({ entries: seleccion, window, now })] }, { webhookUrl });
+    const embed = buildDigestEmbed({ entries: seleccion, window, now });
+    if (logtown) await logtown([digestEvent(embed, window, seleccion.length)]);
+    else await sendImpl({ embeds: [embed] }, { webhookUrl });
   } catch (err) {
-    console.error(`[SEMANAL] Fallo al enviar a Discord: ${err.message}`);
+    console.error(`[SEMANAL] Fallo al enviar: ${err.message}`);
     return { sent: false, count: 0, skipped: 'error-envio' };
   }
 
